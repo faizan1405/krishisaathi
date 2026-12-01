@@ -4,3 +4,4 @@ dist
 _backup_v4
 _backup_v6
 .DS_Store
+.vercel

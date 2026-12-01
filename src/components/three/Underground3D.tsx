@@ -2,10 +2,61 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion } from 'motion/react';
-import { ArrowRight, Droplets, Layers, Sprout } from 'lucide-react';
-import { UI_STRINGS, t, type Lang } from '@/i18n/translations';
+import { ArrowRight, Layers } from 'lucide-react';
+import { t, type Lang } from '@/i18n/translations';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const GROWTH_STAGES = [
+  {
+    day: { en: 'DAY 01–05 • GERMINATION', hi: 'दिन 01–05 • अंकुरण' },
+    title: {
+      en: 'A single seed awakens in warm, living soil.',
+      hi: 'गर्म, जीवंत मिट्टी में एक बीज अंकुरित होता है।',
+    },
+    desc: {
+      en: 'Moisture softens the seed coat as the primary radicle reaches downward into nutrient-rich humus.',
+      hi: 'नमी बीज के आवरण को नरम करती है और प्राथमिक जड़ पोषक ह्यूमस में नीचे की ओर बढ़ती है।',
+    },
+    image: '/images/seed-to-plant-growth.jpg',
+  },
+  {
+    day: { en: 'DAY 06–18 • ROOT NETWORK', hi: 'दिन 06–18 • जड़ विकास' },
+    title: {
+      en: 'Branching roots weave through moisture & minerals.',
+      hi: 'फैलती जड़ें नमी और खनिजों को सोखती हैं।',
+    },
+    desc: {
+      en: 'Mycorrhizal networks expand the rhizosphere, unlocking phosphorus, zinc, and deep soil hydration.',
+      hi: 'माइकोराइजा नेटवर्क जड़ क्षेत्र का विस्तार करता है, जिससे फॉस्फोरस, जिंक और गहरी नमी मिलती है।',
+    },
+    image: '/images/underground-soil-roots.jpg',
+  },
+  {
+    day: { en: 'DAY 19–35 • VEGETATIVE CANOPY', hi: 'दिन 19–35 • वानस्पतिक विकास' },
+    title: {
+      en: 'Dew-kissed leaves unfurl into morning sunlight.',
+      hi: 'ओस से भीगी पत्तियाँ सुबह की धूप में खुलती हैं।',
+    },
+    desc: {
+      en: 'Balanced NPK and chelated micronutrients fuel vigorous chlorophyll synthesis and sturdy stems.',
+      hi: 'संतुलित एनपीके और सूक्ष्म पोषक तत्व स्वस्थ पत्तियों और मजबूत तने का निर्माण करते हैं।',
+    },
+    image: '/images/plant-nutrition-banner.jpg',
+  },
+  {
+    day: { en: 'DAY 36–60 • GOLDEN HARVEST', hi: 'दिन 36–60 • सुनहरी फसल' },
+    title: {
+      en: 'From root strength to a thriving, golden harvest.',
+      hi: 'जड़ की मजबूती से समृद्ध, सुनहरी फसल तक।',
+    },
+    desc: {
+      en: 'Every stage of growth—from seed to mature grain—supported by KrishiSaathi’s label-verified care.',
+      hi: 'बीज से परिपक्व फसल तक हर चरण में कृषिसाथी की प्रमाणित देखभाल।',
+    },
+    image: '/images/golden-harvest.jpg',
+  },
+];
 
 export function Underground3D({
   lang,
@@ -14,110 +65,102 @@ export function Underground3D({
   lang: Lang;
   onSelectRootCare: () => void;
 }) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [depthCm, setDepthCm] = useState(12);
+  const containerRef = useRef<HTMLElement>(null);
+  const imgRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const [activeIdx, setActiveIdx] = useState(0);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    const section = sectionRef.current;
-    const img = imgRef.current;
-    if (!section || !img) return;
+    const container = containerRef.current;
+    if (!container) return;
 
     const ctx = gsap.context(() => {
-      if (!shouldReduceMotion) {
-        gsap.fromTo(
-          img,
-          { scale: 1.14, yPercent: -6 },
-          {
-            scale: 1.0,
-            yPercent: 6,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: true,
-              onUpdate: (self) => {
-                setDepthCm(Math.round(5 + self.progress * 40));
-              },
-            },
+      ScrollTrigger.create({
+        trigger: container,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+        onUpdate: (self) => {
+          const p = self.progress;
+          const idx = Math.min(
+            GROWTH_STAGES.length - 1,
+            Math.floor(p * GROWTH_STAGES.length)
+          );
+          setActiveIdx(idx);
+
+          if (!shouldReduceMotion) {
+            imgRefs.current.forEach((img, i) => {
+              if (!img) return;
+              // Cinematic slow zoom & subtle vertical pan per stage
+              const stageStart = i / GROWTH_STAGES.length;
+              const localP = Math.max(0, Math.min(1, (p - stageStart) * GROWTH_STAGES.length));
+              const scale = 1.02 + localP * 0.1;
+              const y = (localP - 0.5) * -24;
+              img.style.transform = `scale(${scale}) translate3d(0, ${y}px, 0)`;
+            });
           }
-        );
-      }
-    }, section);
+        },
+      });
+    }, container);
 
     return () => ctx.revert();
   }, [shouldReduceMotion]);
 
+  const stage = GROWTH_STAGES[activeIdx];
+
   return (
     <section
       id="underground-world"
-      ref={sectionRef}
-      className="relative overflow-hidden bg-[#1D130D] py-24 text-[#FAF7F0] lg:py-32"
+      ref={containerRef}
+      className="relative h-[280vh] w-full bg-[#140C08] text-[#FAF7F0]"
     >
-      {/* Full-bleed photorealistic underground soil & branching roots macro photography */}
-      <img
-        ref={imgRef}
-        src="/images/underground-soil-roots.jpg"
-        alt="Photorealistic underground soil cross-section with branching roots and moisture droplets"
-        loading="lazy"
-        decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-85"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1A100A]/92 via-[#1A100A]/70 to-[#1A100A]/25" />
+      <div className="sticky top-0 h-screen w-full overflow-hidden">
+        {/* Cinematic Multi-Stage Background Sequence */}
+        {GROWTH_STAGES.map((item, idx) => (
+          <img
+            key={item.image}
+            ref={(el) => {
+              imgRefs.current[idx] = el;
+            }}
+            src={item.image}
+            alt={item.title.en}
+            loading="lazy"
+            decoding="async"
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ease-out ${
+              idx === activeIdx ? 'opacity-90' : 'opacity-0'
+            }`}
+          />
+        ))}
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#E2AE46]/35 bg-[#1A100A]/60 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#F7D27A] backdrop-blur-md">
-            <Layers className="h-3.5 w-3.5" />
-            {t(UI_STRINGS.chapters.c2Label, lang)}
-          </span>
+        {/* Editorial Scrim */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#120B07]/90 via-[#120B07]/55 to-transparent md:w-[70%]" />
 
-          <h2 className="mt-4 font-display text-3xl font-bold leading-tight text-[#FAF7F0] sm:text-5xl">
-            {t(UI_STRINGS.chapters.c2Title, lang)}
-          </h2>
+        {/* Foreground Editorial Copy */}
+        <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col justify-center px-4 sm:px-6 lg:px-8">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#E2AE46]/40 bg-[#140C08]/70 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#F7D27A] backdrop-blur-md">
+              <Layers className="h-3.5 w-3.5" />
+              {t(stage.day, lang)}
+            </span>
 
-          <p className="mt-4 text-sm leading-relaxed text-[#E7DEC9]/95 sm:text-base">
-            {t(UI_STRINGS.chapters.c2Desc, lang)}
-          </p>
+            <h2 className="mt-4 font-display text-3xl font-bold leading-tight text-[#FAF7F0] sm:text-5xl">
+              {t(stage.title, lang)}
+            </h2>
 
-          {/* Soil telemetry readout */}
-          <div className="mt-7 grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-white/15 bg-[#1A100A]/65 p-3.5 backdrop-blur-md">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#E2AE46]">
-                <Layers className="h-3.5 w-3.5" />
-                <span>{lang === 'en' ? 'Soil Depth' : 'मिट्टी की गहराई'}</span>
-              </div>
-              <p className="mt-1 font-mono text-lg font-bold text-white">-{depthCm} cm</p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-[#1A100A]/65 p-3.5 backdrop-blur-md">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#7AD1FF]">
-                <Droplets className="h-3.5 w-3.5" />
-                <span>{lang === 'en' ? 'Moisture' : 'नमी'}</span>
-              </div>
-              <p className="mt-1 text-sm font-semibold text-white">
-                {lang === 'en' ? 'Active Zone' : 'सक्रिय क्षेत्र'}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-[#1A100A]/65 p-3.5 backdrop-blur-md">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#7FE09A]">
-                <Sprout className="h-3.5 w-3.5" />
-                <span>{lang === 'en' ? 'Rhizosphere' : 'जड़ क्षेत्र'}</span>
-              </div>
-              <p className="mt-1 text-sm font-semibold text-white">
-                {lang === 'en' ? 'Root Care' : 'जड़ पोषण'}
-              </p>
-            </div>
+            <p className="mt-4 text-sm leading-relaxed text-[#E7DEC9]/95 sm:text-base">
+              {t(stage.desc, lang)}
+            </p>
+
+            <button
+              onClick={onSelectRootCare}
+              className="mt-8 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E2AE46] px-6 py-3.5 text-sm font-bold text-[#112218] shadow-gold-glow transition hover:bg-[#F0BE59]"
+            >
+              <span>
+                {lang === 'en' ? 'Explore Root & Soil Care' : 'जड़ और मिट्टी पोषण देखें'}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
-
-          <button
-            onClick={onSelectRootCare}
-            className="mt-8 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E2AE46] px-6 py-3.5 text-sm font-bold text-[#112218] shadow-gold-glow transition hover:bg-[#F0BE59]"
-          >
-            <span>{t(UI_STRINGS.chapters.c2Cta, lang)}</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
         </div>
       </div>
     </section>
